@@ -1,0 +1,15 @@
+[package]
+name = "dms-record"
+version = "1.0.0"
+edition = "2021"
+description = "Screen recording helper for the DMS Record plugin"
+license = "MIT"
+repository = "https://github.com/Matnazar-Matnazarov/dms-record"
+
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"
