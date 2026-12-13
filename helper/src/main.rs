@@ -258,7 +258,14 @@ fn start(args: &[String]) -> Result<(), String> {
     if mixed {
         let audio_file = final_file.with_extension("audio.m4a");
         let a = audio_args(sys_dev.as_deref(), mic_dev.as_deref(), o.system_gain, o.mic_gain, &audio_file);
-        let ac = Command::new("ffmpeg").args(&a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| format!("ffmpeg: {e}"))?;
+        let ac = match Command::new("ffmpeg").args(&a).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                signal("KILL", pid);
+                let _ = fs::remove_file(&video_file);
+                return Err(format!("ffmpeg: {e}"));
+            }
+        };
         st.map.insert("audio_pid".into(), ac.id().to_string());
         st.map.insert("audio".into(), audio_file.display().to_string());
     }
@@ -282,25 +289,31 @@ fn wait_exit(pid: u64, secs: u64) -> bool {
     !alive(pid)
 }
 
-fn stop() -> Result<(), String> {
-    let st = read_state().ok_or("not recording")?;
-    let pid = st.num("pid");
-    if !alive(pid) { let _ = fs::remove_file(state_path()); return Err("not recording".into()); }
-    let notify_on = st.get("notify") != "false";
-    signal("INT", pid);
-    if !wait_exit(pid, 15) { signal("KILL", pid); }
+/// Stops the audio side and produces the final file. Also used when the recorder died on its own.
+fn finish(st: &State) -> PathBuf {
     let audio_pid = st.num("audio_pid");
     if audio_pid > 0 && alive(audio_pid) { signal("INT", audio_pid); wait_exit(audio_pid, 5); }
     let file = PathBuf::from(st.get("file"));
-    let video = PathBuf::from(st.get("video"));
     if !st.get("audio").is_empty() {
+        let video = PathBuf::from(st.get("video"));
         let audio = PathBuf::from(st.get("audio"));
         let a = mux_args(&video, &audio, &file, st.get("container"));
-        let ok = Command::new("ffmpeg").args(&a).stdin(Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
+        let ok = Command::new("ffmpeg").args(&a).stdin(Stdio::null()).stdout(Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
         if ok { let _ = fs::remove_file(&video); let _ = fs::remove_file(&audio); }
         else { let _ = fs::rename(&video, &file); }
     }
     let _ = fs::remove_file(state_path());
+    file
+}
+
+fn stop() -> Result<(), String> {
+    let st = read_state().ok_or("not recording")?;
+    let pid = st.num("pid");
+    if !alive(pid) { finish(&st); return Err("not recording".into()); }
+    let notify_on = st.get("notify") != "false";
+    signal("INT", pid);
+    if !wait_exit(pid, 15) { signal("KILL", pid); }
+    let file = finish(&st);
     let secs = now().saturating_sub(st.num("started"));
     if !file.exists() {
         notify(notify_on, "Recording failed", "No file was written", None);
@@ -317,8 +330,9 @@ fn status() {
             let secs = now().saturating_sub(s.num("started"));
             println!("{{\"recording\":true,\"seconds\":{secs},\"clock\":{},\"file\":{}}}", json_str(&clock(secs)), json_str(s.get("file")));
         }
-        _ => {
-            if state_path().exists() { let _ = fs::remove_file(state_path()); }
+        stale => {
+            // The recorder died on its own: stop the audio capture and keep what was recorded.
+            if let Some(s) = stale { finish(&s); }
             println!("{{\"recording\":false,\"recorder\":{}}}", if recorder_bin().is_ok() { "true" } else { "false" });
         }
     }

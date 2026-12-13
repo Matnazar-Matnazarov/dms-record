@@ -32,5 +32,8 @@ fi
 check "toggle starts"          '"$bin" toggle --no-notify --dir "$tmp/out" | grep -q started'
 sleep 1
 check "toggle stops"           '"$bin" toggle | grep -q stopped'
+"$bin" start --no-notify --dir "$tmp/dead" >/dev/null
+pid="$(sed -n 's/^pid=//p' "$XDG_RUNTIME_DIR/dms-record/state")"; sleep 0.5; kill -INT "$pid"; sleep 0.5
+check "crashed recorder clears"  '"$bin" status | grep -q "\"recording\":false" && [ ! -e "$XDG_RUNTIME_DIR/dms-record/state" ]'
 check "devices is JSON"        '"$bin" devices | grep -q "\"sources\""'
 exit $fail
