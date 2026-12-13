@@ -9,7 +9,7 @@ A screen recorder in the bar of [DankMaterialShell](https://github.com/AvengeMed
 - **Area:** the whole screen or a region you drag with `slurp`.
 - **Sound:** none, system sound, microphone, or **both mixed**, with a separate volume for each in the settings. Mixed sound is recorded by ffmpeg next to the video and muxed when you stop, so one source goes straight to the video and two sources stay in balance.
 - **Quality** low, medium or high, **30 or 60 fps**, and a **countdown** of 3 or 5 seconds.
-- **Codec and file:** H.264, H.265 or VP9, in MP4, MKV or WebM. An optional VAAPI encoder keeps the CPU free if your GPU supports it.
+- **Codec and file:** H.264, H.265 or VP9, in MP4, MKV or WebM. Software H.265 uses the fastest preset so it keeps up with the screen; files are larger than a slow encode would make. An optional VAAPI encoder keeps the CPU free if your GPU supports it.
 - **Live timer in the bar.** The pill shows a pulsing dot and the elapsed time. Click it again to stop.
 - **A notification** when the file is saved, with Open and Open Folder.
 - **Recent recordings** in the panel. Click plays, right click moves to trash.

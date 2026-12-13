@@ -96,7 +96,7 @@ fn recorder_args(o: &Opts, file: &Path, geometry: Option<&str>, output: Option<&
         a.extend(["-c".into(), name.into(), "-d".into(), "/dev/dri/renderD128".into(), "-p".into(), format!("qp={c}")]);
     } else {
         match o.codec.as_str() {
-            "h265" => a.extend(["-c".into(), "libx265".into(), "-p".into(), format!("crf={c}"), "-p".into(), "preset=veryfast".into()]),
+            "h265" => a.extend(["-c".into(), "libx265".into(), "-p".into(), format!("crf={c}"), "-p".into(), "preset=ultrafast".into(), "-p".into(), "tune=zerolatency".into(), "-x".into(), "yuv420p".into()]),
             "vp9" => a.extend(["-c".into(), "libvpx-vp9".into(), "-p".into(), format!("crf={}", c + 5), "-p".into(), "b=0".into(), "-p".into(), "deadline=realtime".into(), "-p".into(), "cpu-used=8".into()]),
             _ => a.extend(["-c".into(), "libx264".into(), "-p".into(), format!("crf={c}"), "-p".into(), "preset=veryfast".into(), "-x".into(), "yuv420p".into()]),
         }
