@@ -38,7 +38,7 @@ dms-record start|stop|toggle|status|devices|list
 State lives in a small file under `$XDG_RUNTIME_DIR`; there is no daemon (about 450 KB).
 
 ```sh
-cd helper && cargo test          # 14 unit tests
+cd helper && cargo test          # unit tests
 tests/integration.sh             # start, stop, toggle and list against a fake recorder
 ```
 

@@ -33,6 +33,16 @@ impl Default for Opts {
     }
 }
 
+/// The settings field takes "~/Videos": no shell expands it for us.
+fn expand_home(path: &str) -> PathBuf {
+    let home = env::var("HOME").unwrap_or_default();
+    match path.strip_prefix('~') {
+        Some("") => PathBuf::from(home),
+        Some(rest) if rest.starts_with('/') => PathBuf::from(format!("{home}{rest}")),
+        _ => PathBuf::from(path),
+    }
+}
+
 fn parse(args: &[String]) -> Result<Opts, String> {
     let mut o = Opts::default();
     let mut i = 0;
@@ -52,7 +62,7 @@ fn parse(args: &[String]) -> Result<Opts, String> {
             "--mic-gain" => o.mic_gain = val(&mut i)?.parse().map_err(|_| "bad --mic-gain")?,
             "--system-gain" => o.system_gain = val(&mut i)?.parse().map_err(|_| "bad --system-gain")?,
             "--countdown" => o.countdown = val(&mut i)?.parse().map_err(|_| "bad --countdown")?,
-            "--dir" => o.dir = Some(PathBuf::from(val(&mut i)?)),
+            "--dir" => o.dir = Some(expand_home(&val(&mut i)?)),
             "--no-notify" => o.notify = false,
             other => return Err(format!("unknown option '{other}'")),
         }
@@ -330,7 +340,7 @@ fn list(args: &[String]) -> Result<(), String> {
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--dir" => { i += 1; o.dir = Some(PathBuf::from(args.get(i).ok_or("--dir needs a value")?)); }
+            "--dir" => { i += 1; o.dir = Some(expand_home(args.get(i).ok_or("--dir needs a value")?)); }
             "--limit" => { i += 1; limit = args.get(i).and_then(|v| v.parse().ok()).ok_or("bad --limit")?; }
             x => return Err(format!("unknown option '{x}'")),
         }
@@ -388,6 +398,13 @@ mod tests {
         for bad in [vec!["--area", "nowhere"], vec!["--audio", "loud"], vec!["--fps", "1"], vec!["--fps", "x"], vec!["--codec", "mpeg"], vec!["--countdown", "99"], vec!["--mic-gain", "9"], vec!["--wat"], vec!["--fps"], vec!["--container", "webm", "--codec", "h264"]] {
             assert!(parse(&v(&bad)).is_err(), "{bad:?}");
         }
+    }
+    #[test]
+    fn tilde_in_dir_is_expanded() {
+        let home = env::var("HOME").unwrap_or_default();
+        assert_eq!(parse(&v(&["--dir", "~/Videos"])).unwrap().dir.unwrap(), PathBuf::from(format!("{home}/Videos")));
+        assert_eq!(expand_home("/a/~b"), PathBuf::from("/a/~b"));
+        assert_eq!(expand_home("~other/x"), PathBuf::from("~other/x"));
     }
     #[test]
     fn vp9_switches_to_webm() { assert_eq!(parse(&v(&["--codec", "vp9"])).unwrap().container, "webm"); }
