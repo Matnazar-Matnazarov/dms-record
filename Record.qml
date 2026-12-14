@@ -43,6 +43,20 @@ PluginComponent {
         return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (x < 10 ? "0" : "") + x;
     }
 
+    // Popout choices survive a shell restart.
+    function choose(key, value) {
+        root[key] = value;
+        if (pluginService) pluginService.savePluginState(pluginId, key, value);
+    }
+    function restoreChoices() {
+        if (!pluginService) return;
+        for (const key of ["area", "audio", "quality", "fps", "countdown"]) {
+            const v = pluginService.loadPluginState(pluginId, key, null);
+            if (v !== null) root[key] = v;
+        }
+    }
+    onPluginServiceChanged: restoreChoices()
+
     function startRecording() {
         if (recording || starting) return;
         const a = [helper, "start", "--area", area, "--audio", audio, "--quality", quality, "--fps", String(fps), "--countdown", String(countdown)];
@@ -192,7 +206,7 @@ PluginComponent {
         onTriggered: root.elapsed = Math.floor((Date.now() - root.startedMs) / 1000)
     }
 
-    Component.onCompleted: { refreshStatus(); refreshRecent(); }
+    Component.onCompleted: { restoreChoices(); refreshStatus(); refreshRecent(); }
 
     // ── Bar ──
     component PillContent: Row {
@@ -263,7 +277,7 @@ PluginComponent {
                         arrowKeysSelect: false
                         model: root.areas.map(a => a.label)
                         currentIndex: Math.max(0, root.areas.findIndex(a => a.id === root.area))
-                        onSelectionChanged: (index, selected) => { if (selected) root.area = root.areas[index].id; }
+                        onSelectionChanged: (index, selected) => { if (selected) root.choose("area", root.areas[index].id); }
                     }
                 }
                 Column {
@@ -277,7 +291,7 @@ PluginComponent {
                         arrowKeysSelect: false
                         model: root.audios.map(a => a.label)
                         currentIndex: Math.max(0, root.audios.findIndex(a => a.id === root.audio))
-                        onSelectionChanged: (index, selected) => { if (selected) root.audio = root.audios[index].id; }
+                        onSelectionChanged: (index, selected) => { if (selected) root.choose("audio", root.audios[index].id); }
                     }
                 }
                 Row {
@@ -294,7 +308,7 @@ PluginComponent {
                             arrowKeysSelect: false
                             model: ["Low", "Med", "High"]
                             currentIndex: root.qualities.indexOf(root.quality)
-                            onSelectionChanged: (index, selected) => { if (selected) root.quality = root.qualities[index]; }
+                            onSelectionChanged: (index, selected) => { if (selected) root.choose("quality", root.qualities[index]); }
                         }
                     }
                     Column {
@@ -307,7 +321,7 @@ PluginComponent {
                             arrowKeysSelect: false
                             model: root.rates.map(r => r + " fps")
                             currentIndex: root.rates.indexOf(root.fps)
-                            onSelectionChanged: (index, selected) => { if (selected) root.fps = root.rates[index]; }
+                            onSelectionChanged: (index, selected) => { if (selected) root.choose("fps", root.rates[index]); }
                         }
                     }
                 }
@@ -322,7 +336,7 @@ PluginComponent {
                         arrowKeysSelect: false
                         model: root.countdowns.map(c => c === 0 ? "None" : c + " s")
                         currentIndex: root.countdowns.indexOf(root.countdown)
-                        onSelectionChanged: (index, selected) => { if (selected) root.countdown = root.countdowns[index]; }
+                        onSelectionChanged: (index, selected) => { if (selected) root.choose("countdown", root.countdowns[index]); }
                     }
                 }
 
