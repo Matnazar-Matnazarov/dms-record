@@ -158,6 +158,32 @@ PluginComponent {
         }
     }
 
+    // A key binding can start or stop a recording behind the widget's back. Reading the helper's
+    // state file costs no process; `status` runs only when the file disagrees with what is shown.
+    FileView {
+        id: stateFile
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/dms-record/state"
+        blockAllReads: true
+        printErrors: false
+    }
+    property int ticks: 0
+    Timer {
+        interval: 2000
+        repeat: true
+        running: true
+        onTriggered: {
+            if (root.starting || statusProc.running) return;
+            stateFile.reload();
+            const present = (stateFile.text() || "").length > 0;
+            // While recording, also check now and then that the recorder is still alive.
+            const check = root.recording && ++root.ticks % 5 === 0;
+            if (present !== root.recording || check) {
+                root.refreshStatus();
+                if (!present) root.refreshRecent();
+            }
+        }
+    }
+
     // The timer runs only while recording.
     Timer {
         interval: 1000
