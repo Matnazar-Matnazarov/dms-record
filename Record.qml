@@ -101,6 +101,17 @@ PluginComponent {
             root.starting = false;
             root.refreshStatus();
         }
+        // A missing program reports no exit, only that it is not running.
+        property bool launched: false
+        onStarted: launched = true
+        onRunningChanged: {
+            if (running) return;
+            if (!launched) {
+                root.starting = false;
+                root.lastError = "dms-record is not installed: run install.sh";
+            }
+            launched = false;
+        }
     }
     Process {
         id: stopProc
@@ -128,6 +139,16 @@ PluginComponent {
                     root.recording = false;
                 }
             }
+        }
+        property bool launched: false
+        onStarted: launched = true
+        onRunningChanged: {
+            if (running) return;
+            if (!launched) {
+                root.available = false;
+                root.lastError = "dms-record is not installed: run install.sh";
+            }
+            launched = false;
         }
     }
     Process {
@@ -199,7 +220,7 @@ PluginComponent {
                         anchors.fill: parent
                         anchors.margins: Theme.spacingM
                         wrapMode: Text.WordWrap
-                        text: "wf-recorder is not installed.\nOn Arch: sudo pacman -S wf-recorder"
+                        text: root.lastError.indexOf("dms-record") === 0 ? root.lastError : "wf-recorder is not installed.\nOn Arch: sudo pacman -S wf-recorder"
                         font.pixelSize: Theme.fontSizeSmall
                         color: Theme.surfaceText
                     }
